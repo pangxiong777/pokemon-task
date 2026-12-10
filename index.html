@@ -1011,6 +1011,20 @@ function weekKey(){var d=new Date();var day=d.getDay()||7;var m=new Date(d);m.se
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function rnd(n){return Math.floor(Math.random()*n);}
 function pickWeighted(list){var total=list.reduce(function(a,x){return a+x.w;},0);var r=Math.random()*total;var acc=0;for(var i=0;i<list.length;i++){acc+=list[i].w;if(r<acc)return list[i].v;}return list[list.length-1].v;}
+/* 未收录图鉴的物种权重稍高，方便补图鉴；已收录保持原权重 */
+function pickWeightedDexBias(list,boost){
+  boost=(boost==null||!(boost>1))?2:boost;
+  var mapped=list.map(function(x){
+    var w=x.w;
+    if(!(S&&S.dex&&S.dex[x.v])) w=w*boost;
+    return {w:w,v:x.v};
+  });
+  return pickWeighted(mapped);
+}
+function pickListDexBias(arr,boost){
+  boost=(boost==null||!(boost>1))?2.2:boost;
+  return pickWeightedDexBias(arr.map(function(v){ return {w:1,v:v}; }),boost);
+}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 
 /* ================= 声音 ================= */
@@ -1460,8 +1474,8 @@ var SPECIES={
   raticate:{name:'拉达',type:'一般',emoji:'🐀',evo:[],moves:[{at:1,m:'撞击'},{at:4,m:'电光一闪'},{at:10,m:'必杀门牙'},{at:16,m:'高速移动'}]},
   magikarp:{name:'鲤鱼王',type:'水',emoji:'🐟',evo:[{at:18,to:'gyarados'}],moves:[{at:1,m:'水花溅跃'},{at:6,m:'撞击'},{at:12,m:'咬住'},{at:22,m:'水炮'}]},
   gyarados:{name:'暴鲤龙',type:'水',emoji:'🐲',evo:[],moves:[{at:1,m:'水花溅跃'},{at:6,m:'撞击'},{at:12,m:'咬住'},{at:22,m:'水炮'}]},
-  jigglypuff:{name:'皮皮',type:'一般',emoji:'🎈',evo:[{at:16,to:'wigglytuff'}],moves:[{at:1,m:'拍击'},{at:4,m:'连环巴掌'},{at:10,m:'唱歌'},{at:16,m:'月光'}]},
-  wigglytuff:{name:'皮可西',type:'一般',emoji:'🎀',evo:[],moves:[{at:1,m:'拍击'},{at:4,m:'连环巴掌'},{at:10,m:'唱歌'},{at:16,m:'月光'}]},
+  jigglypuff:{name:'胖丁',type:'一般',emoji:'🎈',evo:[{at:16,to:'wigglytuff'}],moves:[{at:1,m:'拍击'},{at:4,m:'连环巴掌'},{at:10,m:'唱歌'},{at:16,m:'月光'}]},
+  wigglytuff:{name:'胖可丁',type:'一般',emoji:'🎀',evo:[],moves:[{at:1,m:'拍击'},{at:4,m:'连环巴掌'},{at:10,m:'唱歌'},{at:16,m:'月光'}]},
   eevee:{name:'伊布',type:'一般',emoji:'🦊',evo:[{at:20,to:'espeon'}],moves:[{at:1,m:'撞击'},{at:4,m:'电光一闪'},{at:10,m:'撒娇'},{at:16,m:'月光'},{at:24,m:'精神强念'}]},
   espeon:{name:'太阳伊布',type:'超能力',emoji:'✨',evo:[],moves:[{at:1,m:'撞击'},{at:4,m:'电光一闪'},{at:10,m:'撒娇'},{at:16,m:'月光'},{at:24,m:'精神强念'}]},
   growlithe:{name:'卡蒂狗',type:'火',emoji:'🐕',evo:[{at:22,to:'arcanine'}],moves:[{at:1,m:'火花'},{at:4,m:'火焰牙'},{at:10,m:'火焰轮'},{at:16,m:'猛撞'},{at:24,m:'烈焰冲撞'}]},
@@ -1473,7 +1487,7 @@ var SPECIES={
 };
 var STARTERS=['pikachu','charmander','squirtle','bulbasaur'];
 /* 官方图鉴图片（assets/pokedex/XXX.png，来自宝可梦官方图鉴素材） */
-var POKE_IMG={bulbasaur:1,ivysaur:2,venusaur:3,charmander:4,charmeleon:5,charizard:6,squirtle:7,wartortle:8,blastoise:9,caterpie:10,metapod:11,butterfree:12,pidgey:16,pidgeotto:17,pidgeot:18,rattata:19,raticate:20,pikachu:25,raichu:26,jigglypuff:35,wigglytuff:36,growlithe:58,arcanine:59,magikarp:129,gyarados:130,eevee:133,espeon:196,snorlax:143,dratini:147,dragonair:148,dragonite:149,
+var POKE_IMG={bulbasaur:1,ivysaur:2,venusaur:3,charmander:4,charmeleon:5,charizard:6,squirtle:7,wartortle:8,blastoise:9,caterpie:10,metapod:11,butterfree:12,pidgey:16,pidgeotto:17,pidgeot:18,rattata:19,raticate:20,pikachu:25,raichu:26,jigglypuff:39,wigglytuff:40,growlithe:58,arcanine:59,magikarp:129,gyarados:130,eevee:133,espeon:196,snorlax:143,dratini:147,dragonair:148,dragonite:149,
 /* 钓鱼用到的水系伙伴（图鉴图已齐全，补上编号才能正确出图） */
 psyduck:54,golduck:55,poliwag:60,poliwhirl:61,poliwrath:62,slowpoke:79,slowbro:80,seel:86,dewgong:87,shellder:90,cloyster:91,krabby:98,kingler:99,horsea:116,seadra:117,goldeen:118,seaking:119,staryu:120,starmie:121,lapras:131,vaporeon:134};
 function pokeDexNo(sid){ return ('000'+((POKE_IMG&&POKE_IMG[sid])||1)).slice(-3); }
@@ -1643,7 +1657,7 @@ var GYM_SCENE={
   legend:{bg:'linear-gradient(180deg,#d9dcff 0%,#fff6d8 42%,#f3d48a 42%,#e0b85a 100%)',a:'✨',b:'🌟',c:'🌙',fg:'grass',place:'神兽祭坛'},
   papa:{bg:'linear-gradient(180deg,#ffe6bf 0%,#fff8ee 42%,#f0c27a 42%,#d3924a 100%)',a:'🍯',b:'🌳',c:'☀️',fg:'grass',place:'胖熊家的院子'}
 };
-var PRIZE_POOL=[{sid:'eevee',nm:'伊布',emoji:'🦊'},{sid:'growlithe',nm:'卡蒂狗',emoji:'🐕'},{sid:'dratini',nm:'迷你龙',emoji:'🐉'},{sid:'jigglypuff',nm:'皮皮',emoji:'🎈'}];
+var PRIZE_POOL=[{sid:'eevee',nm:'伊布',emoji:'🦊'},{sid:'growlithe',nm:'卡蒂狗',emoji:'🐕'},{sid:'dratini',nm:'迷你龙',emoji:'🐉'},{sid:'jigglypuff',nm:'胖丁',emoji:'🎈'}];
 
 /* ================= 状态 ================= */
 var KEY='pkHomeworkApp.v1';
@@ -1740,6 +1754,9 @@ function ensureMonIds(list){
       fixed=sidFromDex(m.sid);
       if(fixed){ m.sid=fixed; if(!m.nick) m.nick=SPECIES[fixed].name; changed=true; monIdsRepaired=true; }
     }
+    /* 胖丁曾被写成皮皮，进化形态写成皮可西。只改还在用错名的存档，自定义昵称不动。 */
+    if(m.sid==='jigglypuff'&&m.nick==='皮皮'){ m.nick='胖丁'; changed=true; monIdsRepaired=true; }
+    if(m.sid==='wigglytuff'&&m.nick==='皮可西'){ m.nick='胖可丁'; changed=true; monIdsRepaired=true; }
     if(!m.id||seen[m.id]){ m.id=uid(); changed=true; monIdsRepaired=true; }
     seen[m.id]=1;
   }
@@ -2210,12 +2227,12 @@ function findBoxedSid(sid){
 /* 捕捉 */
 function encounter(rare){
   var sid;
-  if(rare){ sid=RARE_PICK[rnd(RARE_PICK.length)]; }
+  if(rare){ sid=pickListDexBias(RARE_PICK,2.2); }
   else{
     var r=Math.random();
-    if(r<0.72){ sid=pickWeighted(COMMON_POOL); }
-    else if(r<0.95){ sid=pickWeighted(UNCOMMON_POOL); }
-    else{ sid=pickWeighted(RARE_POOL); }
+    if(r<0.72){ sid=pickWeightedDexBias(COMMON_POOL,2); }
+    else if(r<0.95){ sid=pickWeightedDexBias(UNCOMMON_POOL,2); }
+    else{ sid=pickWeightedDexBias(RARE_POOL,2.2); }
   }
   var sp=spec(sid);
   var zone,catchRate;
@@ -3640,17 +3657,31 @@ function meetBannerHTML(){
 /* 英语发音：优先用嵌入的 ASSET_VOICE；否则用系统 TTS。
    iPhone「添加到主屏幕」要求第一次 speak() 必须在用户点击的同步调用栈里，
    因此不能先 404 再异步兜底（会静音）。 */
-var voiceEl=null, voicePrimed=false, enVoice=null, voiceTimer=null;
+var voiceEl=null, voicePrimed=false, enVoice=null, voiceTimer=null, voiceSeq=0, voiceKeep=null;
 function soundEnabled(){ return !(S&&S.sound===false); }
 function refreshEnVoice(){
   try{
     if(!window.speechSynthesis) return null;
-    var vs=window.speechSynthesis.getVoices()||[], i;
+    var vs=window.speechSynthesis.getVoices()||[], i, v;
     enVoice=null;
-    for(i=0;i<vs.length;i++){ if(/en[-_]US/i.test(vs[i].lang)){ enVoice=vs[i]; break; } }
+    for(i=0;i<vs.length;i++){
+      v=vs[i];
+      if(/en[-_]US/i.test(v.lang)&&!/compact|espeak/i.test(v.name||'')){ enVoice=v; break; }
+    }
     if(!enVoice){ for(i=0;i<vs.length;i++){ if(/^en/i.test(vs[i].lang)){ enVoice=vs[i]; break; } } }
   }catch(e){}
   return enVoice;
+}
+function kickSpeech(){
+  try{
+    var ss=window.speechSynthesis;
+    if(ss&&ss.paused&&ss.resume) ss.resume();
+  }catch(e){}
+}
+function stopVoiceKeep(){
+  if(!voiceKeep) return;
+  try{ clearInterval(voiceKeep); }catch(e){}
+  voiceKeep=null;
 }
 try{
   if(window.speechSynthesis){
@@ -3660,18 +3691,10 @@ try{
 }catch(e){}
 function primeVoice(){
   try{ unlockAudio(); }catch(e){}
-  if(voicePrimed) return;
   voicePrimed=true;
-  try{
-    if(window.speechSynthesis){
-      refreshEnVoice();
-      var u=new SpeechSynthesisUtterance(' ');
-      u.volume=0; u.rate=2; u.lang='en-US';
-      if(enVoice) u.voice=enVoice;
-      window.speechSynthesis.speak(u);
-      window.speechSynthesis.cancel();
-    }
-  }catch(e){}
+  /* 不要 speak 一句空话再立刻 cancel。Chrome / iPhone 会把朗读引擎停住，后面的英语就没有声音。 */
+  kickSpeech();
+  try{ refreshEnVoice(); }catch(e){}
 }
 ['pointerdown','touchstart','click'].forEach(function(ev){
   document.addEventListener(ev,function(){ try{ unlockAudio(); primeVoice(); }catch(e){} },{capture:true,passive:true});
@@ -3680,7 +3703,7 @@ function primeVoice(){
 (function(){
   var SEL='button,.btn,.chip,.chip-opt,.tab,.care-item,.meet-banner,.mw,.mode-btn,.kid-switch,.mon-tap,.nav .tab,[onclick]';
   /* 这些控件自带专用音效，不要再叠一层点击音 */
-  var SKIP='[data-skill-demo],[data-skill-pick],.md-move.demoable,.sk-close,[onclick*="playCry"],[onclick*="sfxBattle"],[onclick*="playSkill"]';
+  var SKIP='[data-skill-demo],[data-skill-pick],.md-move.demoable,.sk-close,[onclick*="playCry"],[onclick*="sfxBattle"],[onclick*="playSkill"],.meet-dialog button,.mw,.meet-banner';
   var pending=null, SLOP=12;
   function isClickable(el){
     if(!el||!el.closest) return null;
@@ -3737,30 +3760,49 @@ function primeVoice(){
 })();
 function speakFallback(text, sync){
   if(!text||!soundEnabled()) return;
-  try{
-    if(!window.speechSynthesis) return;
-    refreshEnVoice();
+  var ss=window.speechSynthesis;
+  if(!ss) return;
+  var seq=++voiceSeq;
+  try{ clearTimeout(voiceTimer); }catch(e){}
+  stopVoiceKeep();
+  try{ refreshEnVoice(); }catch(e){}
+  var started=false;
+  function makeU(){
     var u=new SpeechSynthesisUtterance(String(text));
-    u.lang='en-US'; u.rate=meetSpeakRate();
+    u.lang='en-US'; u.rate=meetSpeakRate(); u.volume=1;
     if(enVoice) u.voice=enVoice;
-    window.speechSynthesis.cancel();
-    if(sync){
-      window.speechSynthesis.speak(u);
-    }else{
-      try{ clearTimeout(voiceTimer); }catch(e){}
-      voiceTimer=setTimeout(function(){
-        try{ window.speechSynthesis.speak(u); }catch(e){}
-      },60);
-    }
-  }catch(e){}
+    u.onstart=function(){ if(seq===voiceSeq) started=true; };
+    return u;
+  }
+  function say(){
+    if(seq!==voiceSeq||!soundEnabled()) return;
+    try{ kickSpeech(); ss.speak(makeU()); }catch(e){}
+  }
+  try{ if(ss.speaking||ss.pending) ss.cancel(); }catch(e){}
+  kickSpeech();
+  /* 点击当次必须同步 speak，iPhone 才允许出声。Chrome 若把这次丢掉，下面再补一次。 */
+  say();
+  voiceTimer=setTimeout(function(){
+    if(seq!==voiceSeq||started) return;
+    var alive=false;
+    try{ alive=!!(ss.speaking||ss.pending); }catch(e){}
+    if(!alive) say();
+  }, sync?160:80);
+  voiceKeep=setInterval(function(){
+    if(seq!==voiceSeq){ stopVoiceKeep(); return; }
+    var alive=false;
+    try{ alive=!!(ss.speaking||ss.pending); }catch(e){}
+    if(!alive){ stopVoiceKeep(); return; }
+    kickSpeech();
+  }, 300);
 }
 function playVoice(name,text,sync){
   if(!soundEnabled()) return;
   var wantSync=(sync!==false);
   try{
-    stopVoice();
     /* 若打包了嵌入语音（与 ASSET_CRY 同思路），优先播放录音 */
     if(typeof ASSET_VOICE!=='undefined'&&ASSET_VOICE&&name&&ASSET_VOICE[name]){
+      stopVoice();
       voiceEl=new Audio(ASSET_VOICE[name]);
       voiceEl.volume=1;
       var p=voiceEl.play();
@@ -3772,6 +3814,8 @@ function playVoice(name,text,sync){
   }catch(e){ speakFallback(text||'', wantSync); }
 }
 function stopVoice(){
+  voiceSeq++;
+  stopVoiceKeep();
   try{ clearTimeout(voiceTimer); }catch(e){}
   try{ if(voiceEl){ voiceEl.pause(); voiceEl.currentTime=0; } }catch(e){}
   try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
@@ -3800,8 +3844,8 @@ function openMeet(fromGesture){
   meetFirst=!meetDone();
   meetIdx=0;
   meetZhPeek=false;
-  /* 自动弹出（无点击）时，iOS 不允许直接发音，先让孩子点一下开始 */
-  meetNeedTap=!(fromGesture||voicePrimed);
+  /* 自动弹出不在点击里，iPhone / Chrome 都不能直接朗读，必须先点一次 */
+  meetNeedTap=!fromGesture;
   if(fromGesture) primeVoice();
   var tt=meetTopicToday();
   showModal('<div class="dialog meet-dialog">'+
@@ -3880,13 +3924,12 @@ function meetSpeakAgain(){
   meetNeedTap=false;
   var L=meetLines()[meetIdx];
   playVoice(meetUseTtsOnly()?null:L.audio,L.en,true);
-  sfxClick();
 }
 function meetNext(){
   primeVoice();
   meetNeedTap=false;
   var lines=meetLines();
-  if(meetIdx<lines.length-1){ meetIdx++; meetRender(true); sfxClick(); }
+  if(meetIdx<lines.length-1){ meetIdx++; meetRender(true); }
   else{ meetFinish(); }
 }
 function meetFinish(){
@@ -5727,7 +5770,7 @@ function legendNextText(){ return legendDayText(nextWeekStartOf(todayStr())); }
 function legendBossLevel(sid){
   var avg=avgLevel();
   if(!(avg>=0)) avg=0;
-  var lv=avg+8;
+  var lv=avg+5;
   return lv<8?8:lv;
 }
 function legendGiftLevel(){
@@ -5852,7 +5895,7 @@ function confirmLegendBattle(){
     {id:'legend',name:'神兽试炼',leader:sp.name,emoji:'✨',type:sp.type},
     player,
     [boss],
-    {boss:true,hpMul:1.6,onFinish:function(win){ legendBattleEnd(win,sid); }}
+    {boss:true,hpMul:1.4,onFinish:function(win){ legendBattleEnd(win,sid); }}
   );
 }
 function legendBattleEnd(win,sid){
@@ -6267,7 +6310,7 @@ function viewCatchHTML(){
 var FISH_DAILY=3;
 /* 只钓水系宝可梦：越稀有权重越低 */
 var FISH_POOL=[
-  {w:26,v:'magikarp'},{w:14,v:'poliwag'},{w:12,v:'psyduck'},{w:10,v:'goldeen'},
+  {w:10,v:'magikarp'},{w:14,v:'poliwag'},{w:12,v:'psyduck'},{w:10,v:'goldeen'},
   {w:9,v:'krabby'},{w:9,v:'staryu'},{w:8,v:'shellder'},{w:8,v:'horsea'},
   {w:7,v:'seel'},{w:7,v:'slowpoke'},
   {w:5,v:'poliwhirl'},{w:4,v:'golduck'},{w:4,v:'seaking'},{w:4,v:'kingler'},
@@ -6283,13 +6326,13 @@ function fishReset(){
 function fishLeft(){ return Math.max(0,FISH_DAILY-((fishReset().used|0))); }
 var fishPick=0;                       /* 出战伙伴下标 */
 function fishFoe(){
-  var sid=pickWeighted(FISH_POOL);
+  var sid=pickWeightedDexBias(FISH_POOL,2);
   var base=avgLevel()||5;
   var lv=Math.max(3,Math.min(40,base+rnd(3)-1));
   return {id:'foe_'+uid(),sid:sid,nick:spec(sid).name,level:lv,xp:0,source:'fish'};
 }
 function fishCatchInfo(sid){
-  var w=26, i;
+  var w=10, i;
   for(i=0;i<FISH_POOL.length;i++){ if(FISH_POOL[i].v===sid){ w=FISH_POOL[i].w; break; } }
   if(w<=1) return {zone:14,catchRate:0.28};
   if(w<=2) return {zone:18,catchRate:0.42};
