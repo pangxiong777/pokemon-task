@@ -4146,15 +4146,27 @@ function trainerCheckIn(){
 }
 function trainerFinishChallenge(){
   var t=trainerS(); var o=nextLockedOutfit();
-  if(!o){ toast('所有时装都已经收集完啦！'); return; }
+  var ev=addTeamXP(50);
+  var xpLine='<p class="lead" style="color:#2e7d32;font-weight:900;margin:8px 0 2px">队伍全体宝可梦 +50 经验！</p>'+xpEventHTML(ev);
+  if(!o){
+    t.log.push({date:todayStr(), outfit:'', task:t.task, teamXP:50});
+    save(); sfxEvo(); confetti();
+    showModal('<div class="dialog"><div class="big-emoji">🎁</div><h3>7 天挑战完成！</h3>'+
+      '<p class="lead">你连续 7 天完成了「'+esc(t.task)+'」！</p>'+
+      '<p class="lead" style="color:#8a6d3b">所有时装都已经收集完啦，继续保持好习惯！</p>'+
+      xpLine+
+      '<div class="dlg-actions"><button class="btn btn-primary btn-block" onclick="closeModal();render()">太棒了！</button></div></div>');
+    return;
+  }
   var from=nextWeekStartOf(todayStr());
   t.pending={id:o.id, from:from};
-  t.log.push({date:todayStr(), outfit:o.id, task:t.task});
+  t.log.push({date:todayStr(), outfit:o.id, task:t.task, teamXP:50});
   save(); sfxEvo(); confetti();
   showModal('<div class="dialog"><div class="big-emoji">🎁</div><h3>7 天挑战完成！</h3>'+
     '<p class="lead">你连续 7 天完成了「'+esc(t.task)+'」！</p>'+
     '<div class="tr-unlock-card">'+trainerSVG(t.gender||'boy',o.id,'mini')+
       '<div><b>'+esc(o.nm)+'</b><div class="uu">解锁！下周一（'+from.slice(5)+'）起可以穿上</div></div></div>'+
+    xpLine+
     '<p class="lead" style="color:#8a6d3b;font-size:12.5px">新时装每天都有不一样的登场动画，先看看预览吧～</p>'+
     '<div class="dlg-actions"><button class="btn btn-yellow btn-block" onclick="closeModal();previewOutfit(\''+o.id+'\')">👀 试穿看动画</button>'+
     '<button class="btn btn-primary btn-block" onclick="closeModal();render()">太棒了！</button></div></div>');
@@ -4458,7 +4470,7 @@ function openGenderPicker(){
   showModal('<div class="dialog"><h3>🎓 训练家执照已开通！</h3>'+
     '<p class="lead">恭喜通过两个道馆！现在你也是一名训练家啦～<br>先选一个你自己的形象吧：</p>'+
     '<div class="tr-picker">'+pick('boy','我是男孩','👦')+pick('girl','我是女孩','👧')+'</div>'+
-    '<p class="lead" style="font-size:12px;color:#8a6d3b">以后每周完成 7 天特别任务，就能解锁一件新时装哦！</p></div>');
+    '<p class="lead" style="font-size:12px;color:#8a6d3b">以后每周完成 7 天特别任务，就能解锁一件新时装，队伍全体还能 +50 经验哦！</p></div>');
 }
 /* ---------- 训练家页面 ---------- */
 function trainerBannerHTML(){
@@ -4510,7 +4522,7 @@ function viewTrainerHTML(){
     '<div class="card"><h3>📌 本周特别任务</h3>'+
       '<div class="tr-task">'+taskLine+'</div>'+
       '<div class="tr-dots">'+trDotsHTML()+'</div>'+
-      '<div class="tr-prog">'+(done?'🎉 7 天全部完成！':('已坚持 <b>'+n+'</b> 天 / 还差 <b>'+(7-n)+'</b> 天'))+'</div>'+
+      '<div class="tr-prog">'+(done?'🎉 7 天全部完成！队伍全体已获得 +50 经验':('已坚持 <b>'+n+'</b> 天 / 还差 <b>'+(7-n)+'</b> 天 · 满 7 天全队 +50 经验'))+'</div>'+
       btnHTML+
       '<p class="tr-note">任务内容由爸爸妈妈在「家长 → 设置」里自定义发布</p>'+
       (t.pending?('<p class="tr-note">🎁 「'+esc(outfitById(t.pending.id).nm)+'」已解锁，'+t.pending.from.slice(5)+' 起可穿</p>'):'')+
@@ -6823,7 +6835,7 @@ function viewSettingsHTML(){
         '<p style="font-size:11.5px;color:#b0a090;margin:8px 0 0;font-weight:600">点模板可填入本周任务并修改；点 ✕ 删除；下面输入后点「保存模板」可新增或覆盖。</p>'+
       '</div>'+
       '<p style="font-size:11.5px;color:#b0a090;margin:10px 0 0;font-weight:600">'+(trainerUnlocked()
-        ?'孩子在「训练家」页打卡，满 7 天解锁时装。'
+        ?'孩子在「训练家」页打卡，满 7 天解锁时装，并给队伍全体宝可梦各 +50 经验。'
         :'现在就能先写好并发布；孩子通过水系道馆解锁训练家后即可打卡。')+'</p>'+
     '</div>'+
     '<div class="card"><h3>👨‍👩‍👧‍👦 孩子管理</h3>'+
