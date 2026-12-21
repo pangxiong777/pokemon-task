@@ -1011,9 +1011,9 @@ function weekKey(){var d=new Date();var day=d.getDay()||7;var m=new Date(d);m.se
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function rnd(n){return Math.floor(Math.random()*n);}
 function pickWeighted(list){var total=list.reduce(function(a,x){return a+x.w;},0);var r=Math.random()*total;var acc=0;for(var i=0;i<list.length;i++){acc+=list[i].w;if(r<acc)return list[i].v;}return list[list.length-1].v;}
-/* 未收录图鉴的物种权重稍高，方便补图鉴；已收录保持原权重 */
+/* 图鉴还没收录的物种权重更高，方便补图鉴；已收录保持原权重 */
 function pickWeightedDexBias(list,boost){
-  boost=(boost==null||!(boost>1))?2:boost;
+  boost=(boost==null||!(boost>1))?3.5:boost;
   var mapped=list.map(function(x){
     var w=x.w;
     if(!(S&&S.dex&&S.dex[x.v])) w=w*boost;
@@ -1022,7 +1022,7 @@ function pickWeightedDexBias(list,boost){
   return pickWeighted(mapped);
 }
 function pickListDexBias(arr,boost){
-  boost=(boost==null||!(boost>1))?2.2:boost;
+  boost=(boost==null||!(boost>1))?3.8:boost;
   return pickWeightedDexBias(arr.map(function(v){ return {w:1,v:v}; }),boost);
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
@@ -2033,6 +2033,12 @@ function addTeamXP(xp){
   S.totalXP+=xp;
   return all;
 }
+/* 队伍 + 图鉴盒子里的每一只都加经验 */
+function addOwnedXP(xp){
+  var all=addTeamXP(xp);
+  (S.box||[]).forEach(function(m){ all=all.concat(addXP(m,xp)); });
+  return all;
+}
 function fastBonus(){ var t=nowHM(); return t<=S.deadline; }
 function calcXP(){
   var base=S.baseXP*(fastBonus()?S.fastMult:1);
@@ -2227,12 +2233,12 @@ function findBoxedSid(sid){
 /* 捕捉 */
 function encounter(rare){
   var sid;
-  if(rare){ sid=pickListDexBias(RARE_PICK,2.2); }
+  if(rare){ sid=pickListDexBias(RARE_PICK,3.8); }
   else{
     var r=Math.random();
-    if(r<0.72){ sid=pickWeightedDexBias(COMMON_POOL,2); }
-    else if(r<0.95){ sid=pickWeightedDexBias(UNCOMMON_POOL,2); }
-    else{ sid=pickWeightedDexBias(RARE_POOL,2.2); }
+    if(r<0.72){ sid=pickWeightedDexBias(COMMON_POOL,3.5); }
+    else if(r<0.95){ sid=pickWeightedDexBias(UNCOMMON_POOL,3.5); }
+    else{ sid=pickWeightedDexBias(RARE_POOL,3.8); }
   }
   var sp=spec(sid);
   var zone,catchRate;
@@ -2240,8 +2246,13 @@ function encounter(rare){
   else if(sp.type==='龙'||['dratini','dragonair'].indexOf(sid)>-1){zone=14;catchRate=0.35;}
   else if(UNCOMMON_POOL.some(function(x){return x.v===sid;})||RARE_POOL.some(function(x){return x.v===sid;})){zone=22;catchRate=0.55;}
   else{zone=32;catchRate=0.8;}
-  if(rare){zone=22;catchRate=0.55;}
   return {sid:sid,zone:zone,catchRate:catchRate};
+}
+function masterCatchRates(){ return {zone:30,catchRate:0.92}; }
+function applyMasterCatch(e){
+  var r=masterCatchRates();
+  e.zone=r.zone; e.catchRate=r.catchRate;
+  return e;
 }
 function freeLeft(){ return Math.max(0,weekendFreeMax()-S.captures.used); }
 function captureAllowed(){
@@ -2252,11 +2263,20 @@ function captureAllowed(){
 }
 function spendCapture(useRare){
   var c=captureAllowed();
-  if(useRare){ if(S.items.rareVouchers<=0)return false; S.items.rareVouchers--; }
-  else if(c.free>0){ S.captures.used++; }
-  else if(S.items.vouchers>0){ S.items.vouchers--; }
+  window.__catchSpend='';
+  if(useRare){ if(S.items.rareVouchers<=0)return false; S.items.rareVouchers--; window.__catchSpend='rare'; }
+  else if(c.free>0){ S.captures.used++; window.__catchSpend='free'; }
+  else if(S.items.vouchers>0){ S.items.vouchers--; window.__catchSpend='poke'; }
   else{ return false; }
   save(); return true;
+}
+function refundCapture(){
+  var k=window.__catchSpend;
+  if(k==='rare') S.items.rareVouchers=(S.items.rareVouchers||0)+1;
+  else if(k==='free') S.captures.used=Math.max(0,(S.captures.used||0)-1);
+  else if(k==='poke') S.items.vouchers=(S.items.vouchers||0)+1;
+  window.__catchSpend='';
+  save();
 }
 /* 道馆 */
 function gymWin(g){ return avgLevel()>=g.need; }
@@ -2935,10 +2955,10 @@ function playArena(A,B,sim,rewardOK,cfg){
                                 :esc(B.nick)+' 在水里太灵活了，不过它还没游走！')+'</p>'+
         '<p class="lead" style="margin:6px 0 2px"><b style="color:#43a047">'+esc(A.nick)+' +'+gain+' 经验</b></p>'+
         lvHTML(evs)+
-        '<p class="lead" style="font-size:12.5px;color:#0d5f7a;display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap">想留下它的话，可以丢出 '+ballIco('poke',16)+' 精灵球捕捉！</p>'+
+        '<p class="lead" style="font-size:12.5px;color:#0d5f7a;display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap">想留下它的话，可以丢出 '+ballIco('poke',16)+' 精灵球或 '+ballIco('master',16)+' 大师球捕捉！</p>'+
         '<div class="dlg-actions">'+
-        (balls>0?'<button class="btn btn-green btn-block" onclick="fishCatch(false)">'+ballLabel('poke','精灵球捕捉（'+balls+'）')+'</button>':'')+
-        (rares>0?'<button class="btn btn-yellow btn-block" onclick="fishCatch(true)">'+ballLabel('master','大师球捕捉（'+rares+'）')+'</button>':'')+
+        '<button class="btn btn-green btn-block" '+(balls>0?'':'disabled')+' onclick="fishCatch(false)">'+ballLabel('poke','精灵球捕捉（'+balls+'）')+'</button>'+
+        '<button class="btn btn-yellow btn-block" '+(rares>0?'':'disabled')+' onclick="fishCatch(true)">'+ballLabel('master','大师球捕捉（'+rares+'）')+'</button>'+
         (balls<=0&&rares<=0?'<p class="lead" style="font-size:12.5px;color:#8a7a6a">背包里没有球了，先去做任务赚几个吧</p>':'')+
         (fishLeft()>0?'<button class="btn btn-primary btn-block" onclick="closeModal();startFish()">🎣 再钓一次（今天还剩 '+fishLeft()+' 次）</button>':'')+
         '<button class="btn btn-gray btn-block" onclick="closeModal();render()">🐟 收杆回家</button></div>';
@@ -4146,8 +4166,8 @@ function trainerCheckIn(){
 }
 function trainerFinishChallenge(){
   var t=trainerS(); var o=nextLockedOutfit();
-  var ev=addTeamXP(50);
-  var xpLine='<p class="lead" style="color:#2e7d32;font-weight:900;margin:8px 0 2px">队伍全体宝可梦 +50 经验！</p>'+xpEventHTML(ev);
+  var ev=addOwnedXP(50);
+  var xpLine='<p class="lead" style="color:#2e7d32;font-weight:900;margin:8px 0 2px">所有宝可梦（队伍和盒子）各 +50 经验！</p>'+xpEventHTML(ev);
   if(!o){
     t.log.push({date:todayStr(), outfit:'', task:t.task, teamXP:50});
     save(); sfxEvo(); confetti();
@@ -4470,7 +4490,7 @@ function openGenderPicker(){
   showModal('<div class="dialog"><h3>🎓 训练家执照已开通！</h3>'+
     '<p class="lead">恭喜通过两个道馆！现在你也是一名训练家啦～<br>先选一个你自己的形象吧：</p>'+
     '<div class="tr-picker">'+pick('boy','我是男孩','👦')+pick('girl','我是女孩','👧')+'</div>'+
-    '<p class="lead" style="font-size:12px;color:#8a6d3b">以后每周完成 7 天特别任务，就能解锁一件新时装，队伍全体还能 +50 经验哦！</p></div>');
+    '<p class="lead" style="font-size:12px;color:#8a6d3b">以后每周完成 7 天特别任务，就能解锁一件新时装，所有宝可梦（队伍和盒子）还能各 +50 经验哦！</p></div>');
 }
 /* ---------- 训练家页面 ---------- */
 function trainerBannerHTML(){
@@ -4522,7 +4542,7 @@ function viewTrainerHTML(){
     '<div class="card"><h3>📌 本周特别任务</h3>'+
       '<div class="tr-task">'+taskLine+'</div>'+
       '<div class="tr-dots">'+trDotsHTML()+'</div>'+
-      '<div class="tr-prog">'+(done?'🎉 7 天全部完成！队伍全体已获得 +50 经验':('已坚持 <b>'+n+'</b> 天 / 还差 <b>'+(7-n)+'</b> 天 · 满 7 天全队 +50 经验'))+'</div>'+
+      '<div class="tr-prog">'+(done?'🎉 7 天全部完成！所有宝可梦已获得 +50 经验':('已坚持 <b>'+n+'</b> 天 / 还差 <b>'+(7-n)+'</b> 天 · 满 7 天所有宝可梦 +50 经验'))+'</div>'+
       btnHTML+
       '<p class="tr-note">任务内容由爸爸妈妈在「家长 → 设置」里自定义发布</p>'+
       (t.pending?('<p class="tr-note">🎁 「'+esc(outfitById(t.pending.id).nm)+'」已解锁，'+t.pending.from.slice(5)+' 起可穿</p>'):'')+
@@ -6294,18 +6314,21 @@ function viewCatchHTML(){
       '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:34px">🌲</div>'+
       '<div><b style="font-size:15.5px;font-weight:900">野外探险</b>'+
       '<div style="font-size:12.5px;color:#33691e;font-weight:600;margin-top:2px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">每周末 '+weekendFreeMax()+' 次免费机会 · '+ballLabel('poke','精灵球 '+S.items.vouchers+' 个',16)+' · '+ballLabel('master','大师球 '+S.items.rareVouchers+' 个',16)+'</div>'+
-      '<div style="font-size:12px;color:#2e7d32;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap">🎯 每天通过 '+dailyTarget()+' 个任务，再送 '+ballIco('poke',15)+' 精灵球 ×'+dailyReward()+'！</div></div></div>'+
+      '<div style="font-size:12px;color:#2e7d32;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap">🎯 每天通过 '+dailyTarget()+' 个任务，再送 '+ballIco('poke',15)+' 精灵球 ×'+dailyReward()+'！</div>'+
+      '<div style="font-size:12px;color:#6a1b9a;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap">遇到宝可梦后，可以选择丢出 '+ballIco('poke',14)+' 精灵球或 '+ballIco('master',14)+' 大师球</div>'+
+      '<div style="font-size:12px;color:#33691e;font-weight:700;margin-top:3px">图鉴里还没有的宝可梦，更容易在这里遇到</div></div></div>'+
       '<div style="display:flex;gap:8px;margin-top:12px">'+
-        '<button class="btn btn-green btn-sm" style="flex:1" '+(weekend&&(c.free>0||S.items.vouchers>0)?'':'disabled')+' onclick="startCatch(false)">'+ballLabel('poke','出发探险（剩 '+c.free+' 次）',16)+'</button>'+
-        '<button class="btn btn-yellow btn-sm" style="flex:1" '+(weekend&&S.items.rareVouchers>0?'':'disabled')+' onclick="startCatch(true)">'+ballLabel('master','大师球（'+S.items.rareVouchers+'）',16)+'</button>'+
+        '<button class="btn btn-green btn-sm" style="flex:1" '+(weekend&&(c.free>0||S.items.vouchers>0||S.items.rareVouchers>0)?'':'disabled')+' onclick="startCatch(false)">'+ballLabel('poke','出发探险（剩 '+c.free+' 次）',16)+'</button>'+
+        '<button class="btn btn-yellow btn-sm" style="flex:1" '+(weekend&&S.items.rareVouchers>0?'':'disabled')+' onclick="startCatch(true)">'+ballLabel('master','大师球稀有探险（'+S.items.rareVouchers+'）',16)+'</button>'+
       '</div></div>'+
     lock+
     /* 钓鱼：天天开放，每天 3 次；可切磋拿经验，也可花精灵球捕捉 */
     '<div class="card" style="background:linear-gradient(135deg,#e3f4ff,#eef9ff);border:1.5px solid #8fd0ea">'+
       '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:34px">🎣</div>'+
       '<div><b style="font-size:15.5px;font-weight:900">江边钓鱼</b>'+
-      '<div style="font-size:12.5px;color:#0d5f7a;font-weight:600;margin-top:2px">每天 '+FISH_DAILY+' 次，今天还可钓 '+fl+' 次 · 只遇水系宝可梦</div>'+
-      '<div style="font-size:12px;color:#1565c0;font-weight:700;margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">🐟 钓上来后可比试拿经验，也可用球带走 · '+ballLabel('poke',String(S.items.vouchers),15)+' · '+ballLabel('master',String(S.items.rareVouchers),15)+'</div></div></div>'+
+      '<div style="font-size:12.5px;color:#0d5f7a;font-weight:600;margin-top:2px">每天 '+FISH_DAILY+' 次，今天还可钓 '+fl+' 次 · 只遇水系宝可梦，也能钓到杰尼龟</div>'+
+      '<div style="font-size:12px;color:#1565c0;font-weight:700;margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">🐟 钓上来后可比试拿经验，也可用 '+ballIco('poke',14)+' 精灵球或 '+ballIco('master',14)+' 大师球捕捉 · '+ballLabel('poke',String(S.items.vouchers),15)+' · '+ballLabel('master',String(S.items.rareVouchers),15)+'</div>'+
+      '<div style="font-size:12px;color:#0d5f7a;font-weight:700;margin-top:3px">图鉴里还没有的水系宝可梦，更容易上钩</div></div></div>'+
       '<div style="margin-top:12px">'+
         '<button class="btn '+(fl>0?'btn-primary':'btn-gray')+' btn-block" '+(fl>0?'':'disabled')+' onclick="startFish()">'+(fl>0?('🎣 去钓鱼（还可钓 '+fl+' 次，每天 '+FISH_DAILY+' 次）'):'今天钓满啦，明天再来')+'</button>'+
       '</div></div>'+
@@ -6323,7 +6346,7 @@ var FISH_DAILY=3;
 /* 只钓水系宝可梦：越稀有权重越低 */
 var FISH_POOL=[
   {w:10,v:'magikarp'},{w:14,v:'poliwag'},{w:12,v:'psyduck'},{w:10,v:'goldeen'},
-  {w:9,v:'krabby'},{w:9,v:'staryu'},{w:8,v:'shellder'},{w:8,v:'horsea'},
+  {w:9,v:'krabby'},{w:9,v:'staryu'},{w:8,v:'squirtle'},{w:8,v:'shellder'},{w:8,v:'horsea'},
   {w:7,v:'seel'},{w:7,v:'slowpoke'},
   {w:5,v:'poliwhirl'},{w:4,v:'golduck'},{w:4,v:'seaking'},{w:4,v:'kingler'},
   {w:4,v:'seadra'},{w:3,v:'dewgong'},{w:3,v:'cloyster'},{w:3,v:'slowbro'},{w:3,v:'wartortle'},
@@ -6338,7 +6361,7 @@ function fishReset(){
 function fishLeft(){ return Math.max(0,FISH_DAILY-((fishReset().used|0))); }
 var fishPick=0;                       /* 出战伙伴下标 */
 function fishFoe(){
-  var sid=pickWeightedDexBias(FISH_POOL,2);
+  var sid=pickWeightedDexBias(FISH_POOL,3.5);
   var base=avgLevel()||5;
   var lv=Math.max(3,Math.min(40,base+rnd(3)-1));
   return {id:'foe_'+uid(),sid:sid,nick:spec(sid).name,level:lv,xp:0,source:'fish'};
@@ -6366,7 +6389,7 @@ function fishActsHTML(){
   return chips+
     '<button class="btn btn-primary btn-block btn-lg" onclick="fishFight()">⚔️ 派 '+(me?esc(me.nick):'伙伴')+' 比试一场</button>'+
     '<button class="btn btn-green btn-block" '+(balls>0?'':'disabled')+' onclick="fishCatch(false)">'+ballLabel('poke','精灵球捕捉（'+balls+'）')+'</button>'+
-    (rares>0?'<button class="btn btn-yellow btn-block" onclick="fishCatch(true)">'+ballLabel('master','大师球捕捉（'+rares+'）')+'</button>':'')+
+    '<button class="btn btn-yellow btn-block" '+(rares>0?'':'disabled')+' onclick="fishCatch(true)">'+ballLabel('master','大师球捕捉（'+rares+'）')+'</button>'+
     '<button class="btn btn-gray btn-block" onclick="fishRelease()">🐟 放它回去</button>';
 }
 function fishStageHTML(kind,foe){
@@ -6444,7 +6467,7 @@ function fishHook(){
   /* 替换整个舞台为"上钩"画面 */
   stage.outerHTML=fishStageHTML('done',foe);
   sfxCatch();
-  if(cap) cap.innerHTML='钓到了 <b>'+esc(foe.nick)+'</b>！（Lv.'+foe.level+'）<br><span style="font-size:12.5px;color:#0d5f7a">可以比试拿经验，也可以丢出精灵球捕捉带走！</span>';
+  if(cap) cap.innerHTML='钓到了 <b>'+esc(foe.nick)+'</b>！（Lv.'+foe.level+'）<br><span style="font-size:12.5px;color:#0d5f7a">可以比试拿经验，也可以丢出精灵球或大师球捕捉带走！</span>';
   acts.innerHTML=fishActsHTML();
 }
 function fishPickMon(i){
@@ -6483,7 +6506,7 @@ function fishCatch(useRare){
   }
   save();
   var rates=fishCatchInfo(foe.sid);
-  if(useRare){ rates={zone:30,catchRate:0.92}; }
+  if(useRare){ rates=masterCatchRates(); }
   var e={sid:foe.sid,zone:rates.zone,catchRate:rates.catchRate,level:foe.level||5,source:'fish'};
   var sp=spec(e.sid);
   closeModal();
@@ -6497,16 +6520,57 @@ function fishCatch(useRare){
   render();
 }
 
-function startCatch(useRare){
-  sfxClick();
-  if(!spendCapture(useRare)){ toast('机会用完啦，周末再来吧'); return; }
-  var e=encounter(useRare);
+function wildReadyHTML(e,useRare){
   var sp=spec(e.sid);
-  var m=showModal('<div class="dialog" id="catchDlg"><div class="catch-stage" id="catchStage">'+
-    '<div class="big">'+pokeImgHTML(e.sid,'style="width:130px;height:130px;object-fit:contain"')+'</div>'+
+  return '<div class="big">'+pokeImgHTML(e.sid,'style="width:130px;height:130px;object-fit:contain"')+'</div>'+
     '<h3 style="margin-top:6px">'+esc(sp.name)+' 出现了！</h3>'+
     '<p class="lead" style="display:flex;flex-direction:column;align-items:center;gap:6px">草丛里传来沙沙声…<br><span style="display:inline-flex;align-items:center;gap:6px">准备好 '+ballIco(useRare?'master':'poke',20)+(useRare?' 大师球':' 精灵球')+' 了吗？</span></p>'+
-    '<div class="dlg-actions"><button class="btn btn-primary btn-block" onclick="catchAim()">💪 准备好啦！</button></div></div></div>');
+    '<div class="dlg-actions"><button class="btn btn-primary btn-block" onclick="catchAim()">💪 准备好啦！</button></div>';
+}
+function wildBallPickHTML(e){
+  var sp=spec(e.sid);
+  var rares=S.items.rareVouchers||0;
+  return '<div class="big">'+pokeImgHTML(e.sid,'style="width:130px;height:130px;object-fit:contain"')+'</div>'+
+    '<h3 style="margin-top:6px">'+esc(sp.name)+' 出现了！</h3>'+
+    '<p class="lead">草丛里传来沙沙声…<br>选一种球来捕捉吧！</p>'+
+    '<div class="dlg-actions">'+
+      '<button class="btn btn-green btn-block" onclick="wildUseBall(false)">'+ballLabel('poke','用精灵球捕捉',18)+'</button>'+
+      (rares>0?'<button class="btn btn-yellow btn-block" onclick="wildUseBall(true)">'+ballLabel('master','用大师球捕捉（'+rares+'）',18)+'</button>':'')+
+    '</div>';
+}
+function wildUseBall(useMaster){
+  sfxClick();
+  var c=window.__catch;
+  if(!c||!c.e){ toast('它已经跑掉了'); return; }
+  if(useMaster){
+    if((S.items.rareVouchers||0)<=0){ toast('没有大师球了'); return; }
+    if((c.ball||'poke')!=='master'){
+      refundCapture();
+      if(!spendCapture(true)){ toast('没有大师球了'); return; }
+      c.ball='master';
+      applyMasterCatch(c.e);
+    }
+  }else{
+    c.ball='poke';
+  }
+  var stage=$('catchStage');
+  if(stage) stage.innerHTML=wildReadyHTML(c.e,c.ball==='master');
+  render();
+}
+function startCatch(useRare){
+  sfxClick();
+  if(useRare){
+    if(!spendCapture(true)){ toast('没有大师球了'); return; }
+  }else if(!spendCapture(false)){
+    if((S.items.rareVouchers||0)>0 && spendCapture(true)) useRare=true;
+    else{ toast('机会用完啦，周末再来吧'); return; }
+  }
+  var e=encounter(useRare);
+  if(useRare) applyMasterCatch(e);
+  var pick=!useRare && (S.items.rareVouchers||0)>0;
+  var m=showModal('<div class="dialog" id="catchDlg"><div class="catch-stage" id="catchStage">'+
+    (pick?wildBallPickHTML(e):wildReadyHTML(e,!!useRare))+
+    '</div></div>');
   window.__catch={e:e,m:m,aim:null,ball:useRare?'master':'poke'};
 }
 function catchAim(){
@@ -6835,7 +6899,7 @@ function viewSettingsHTML(){
         '<p style="font-size:11.5px;color:#b0a090;margin:8px 0 0;font-weight:600">点模板可填入本周任务并修改；点 ✕ 删除；下面输入后点「保存模板」可新增或覆盖。</p>'+
       '</div>'+
       '<p style="font-size:11.5px;color:#b0a090;margin:10px 0 0;font-weight:600">'+(trainerUnlocked()
-        ?'孩子在「训练家」页打卡，满 7 天解锁时装，并给队伍全体宝可梦各 +50 经验。'
+        ?'孩子在「训练家」页打卡，满 7 天解锁时装，并给所有宝可梦（队伍和盒子）各 +50 经验。'
         :'现在就能先写好并发布；孩子通过水系道馆解锁训练家后即可打卡。')+'</p>'+
     '</div>'+
     '<div class="card"><h3>👨‍👩‍👧‍👦 孩子管理</h3>'+
