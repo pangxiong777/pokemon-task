@@ -726,6 +726,10 @@ table.rec tr:last-child td{border-bottom:none;}
 .meet-char.speaking{transform:scale(1.07);box-shadow:0 0 0 3px rgba(255,203,5,.9),0 8px 18px rgba(0,0,0,.18);opacity:1;}
 .meet-char.idle{opacity:.55;transform:scale(.9);}
 .meet-char .nm{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:900;color:#4a5a72;white-space:nowrap;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:6px;}
+.meet-rate{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:8px 0 2px;}
+.meet-rate span{font-size:12px;font-weight:900;color:#5A6F90;}
+.meet-rate button{border:2px solid var(--pk-edge);border-radius:99px;background:#fff;color:var(--pk-ink);font-size:12px;font-weight:900;padding:4px 10px;cursor:pointer;}
+.meet-rate button.on{background:linear-gradient(180deg,#FFE58A,#FFCB05);color:#5D4300;}
 .meet-dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:10px 0 6px;}
 .mdot{width:7px;height:7px;border-radius:50%;background:#dbe3ef;}
 .mdot.on{background:#1e88e5;transform:scale(1.25);}
@@ -1673,7 +1677,7 @@ function defaultState(){
     /* 家长可调：每日挑战目标、精灵球奖励个数、周末免费捕捉次数 */
     dailyTarget:7, dailyReward:1, weekendFree:3,
     /* 大木博士英语：words=单词入门 / easy=简单短句 / normal=现有内容 / hard=挑战 */
-    meetDiff:'words', meetHideZh:false,
+    meetDiff:'words', meetHideZh:false, meetSpeed:0.75,
     sound:true, firstRun:true, team:[],
     homework:[], streak:{count:0,lastDate:null,lastPrize:0,record:0},
     badges:[], snorlax:{state:'none',sealedAt:0},
@@ -1721,6 +1725,7 @@ function load(){
   if(typeof s.fastMult!=='number'||!(s.fastMult>=1)) s.fastMult=1.2;
   if(s.meetDiff!=='words'&&s.meetDiff!=='easy'&&s.meetDiff!=='normal'&&s.meetDiff!=='hard') s.meetDiff='words';
   if(typeof s.meetHideZh!=='boolean') s.meetHideZh=false;
+  s.meetSpeed=meetSpeedNorm(s.meetSpeed);
   s.baseXP=coerceNum(s.baseXP,20,5,100);
   s.streakTarget=coerceNum(s.streakTarget,7,3,14);
   s.fastMult=Math.round(coerceNum(s.fastMult,1.2,1,3)*10)/10;
@@ -1874,6 +1879,7 @@ function normalizeState(s){
   if(typeof s.fastMult!=='number'||!(s.fastMult>=1)) s.fastMult=1.2;
   if(s.meetDiff!=='words'&&s.meetDiff!=='easy'&&s.meetDiff!=='normal'&&s.meetDiff!=='hard') s.meetDiff='words';
   if(typeof s.meetHideZh!=='boolean') s.meetHideZh=false;
+  s.meetSpeed=meetSpeedNorm(s.meetSpeed);
   s.baseXP=coerceNum(s.baseXP,20,5,100);
   s.streakTarget=coerceNum(s.streakTarget,7,3,14);
   s.fastMult=Math.round(coerceNum(s.fastMult,1.2,1,3)*10)/10;
@@ -1887,12 +1893,31 @@ function dailyTarget(){ return Math.max(1,Math.min(20,S.dailyTarget|0||7)); }
 function dailyReward(){ return Math.max(1,Math.min(5,S.dailyReward|0||1)); }
 function weekendFreeMax(){ return Math.max(0,Math.min(7,S.weekendFree!=null?S.weekendFree|0:3)); }
 function meetDiff(){ var d=S&&S.meetDiff; return (d==='words'||d==='easy'||d==='normal'||d==='hard')?d:'words'; }
-function meetSpeakRate(){
-  var d=meetDiff();
-  if(d==='words') return 0.58;
-  if(d==='easy') return 0.72;
-  if(d==='hard') return 1.02;
-  return 0.88;
+function meetSpeedNorm(v){
+  if(v==='slowest'||v==='slow') return 0.75;
+  if(v==='normal') return 1;
+  var n=Number(v);
+  if(n===0.75||n===1||n===1.25) return n;
+  return 0.75;
+}
+function meetSpeed(){ return meetSpeedNorm(S&&S.meetSpeed); }
+function meetSpeakRate(){ return meetSpeed(); }
+function meetRateOpts(){ return [[0.75,'0.75×'],[1,'1×'],[1.25,'1.25×']]; }
+function meetRateHTML(){
+  var cur=meetSpeed();
+  return '<div class="meet-rate" id="meetRate"><span>语速</span>'+
+    meetRateOpts().map(function(x){
+      return '<button type="button" class="'+(cur===x[0]?'on':'')+'" onclick="setMeetSpeed('+x[0]+')">'+x[1]+'</button>';
+    }).join('')+'</div>';
+}
+function setMeetSpeed(spd){
+  spd=meetSpeedNorm(spd);
+  S.meetSpeed=spd;
+  save(); sfxClick();
+  var box=$('meetRate');
+  if(box) box.outerHTML=meetRateHTML();
+  if($('meetEn')&&!meetNeedTap) meetSpeakAgain();
+  else render();
 }
 function meetShowZhAlways(){ return meetDiff()!=='hard'||!S.meetHideZh; }
 function meetUseTtsOnly(){ return meetDiff()==='words'||meetDiff()==='easy'; }
@@ -3825,6 +3850,7 @@ function playVoice(name,text,sync){
       stopVoice();
       voiceEl=new Audio(ASSET_VOICE[name]);
       voiceEl.volume=1;
+      try{ voiceEl.playbackRate=meetSpeakRate(); }catch(eRate){}
       var p=voiceEl.play();
       if(p&&p.catch){ p.catch(function(){ speakFallback(text||'', wantSync); }); }
       return;
@@ -3879,6 +3905,7 @@ function openMeet(fromGesture){
       '<div class="meet-char kid" id="charKid">🧒<div class="nm">'+esc(S.childName||'小朋友')+'</div></div>'+
     '</div>'+
     '<div class="meet-dots" id="meetDots"></div>'+
+    meetRateHTML()+
     '<div class="dlg-actions" id="meetActs"></div>'+
   '</div>');
   meetRender(!!fromGesture);
@@ -4624,7 +4651,7 @@ function monCardHTML(m,idx){
     var isNew=mv.at===m.level;
     return '<span class="move">'+esc(mv.m)+(isNew?'<span class="new">新!</span>':'')+'</span>';
   }).join('');
-  var srcMap={starter:'初始伙伴',wild:'野外捕捉',fish:'江边钓鱼',gym:'道馆伙伴',prize:'连击大奖',egg:'神秘蛋',legend:'神兽试炼'};
+  var srcMap={starter:'初始伙伴',wild:'野外捕捉',fish:'江边钓鱼',gym:'道馆伙伴',prize:'连击大奖',egg:'神秘蛋',legend:'神兽试炼',papa:'胖熊爸爸'};
   return '<div class="mon-card mon-tap" onclick="openTeamMon(\''+m.id+'\')">'+
     '<div class="mon-head" style="background:linear-gradient(135deg,'+tc(sp.type)+'33,'+tc(sp.type)+'14 65%,#fff)">'+
       '<div class="mon-ava" style="border-color:'+tc(sp.type)+'">'+pokeImgHTML(m.sid)+'</div>'+
@@ -4649,7 +4676,7 @@ function openTeamMon(mid){
   var need=xpNeed(mon.level);
   var pct=Math.min(100,Math.round(mon.xp/need*100));
   var evo=nextEvo(mon);
-  var srcMap={starter:'初始伙伴',wild:'野外捕捉',fish:'江边钓鱼',gym:'道馆伙伴',prize:'连击大奖',egg:'神秘蛋',legend:'神兽试炼'};
+  var srcMap={starter:'初始伙伴',wild:'野外捕捉',fish:'江边钓鱼',gym:'道馆伙伴',prize:'连击大奖',egg:'神秘蛋',legend:'神兽试炼',papa:'胖熊爸爸'};
   var learned=movesOf(mon);
   var upcoming=(sp.moves||[]).filter(function(mv){ return mv.at>mon.level; }).slice(0,5);
   var evoLine=evo
@@ -6028,7 +6055,7 @@ function papaCardHTML(){
     '<div class="papa-pic">'+papaBearHTML()+'</div>'+
     '<div class="papa-body">'+
       '<b>胖熊爸爸的考验</b>'+
-      '<p>胖熊爸爸来看你啦，他随机带了一只伙伴。你从队伍里点 1 只出来比，打赢就送你一个大师球。</p>'+
+      '<p>胖熊爸爸来看你啦，他随机带了一只伙伴。你从队伍里点 1 只出来比，打赢就把这只宝可梦送给你。</p>'+
       '<div class="papa-note" id="papaNote">'+status+'</div>'+
       btn+
     '</div></div>';
@@ -6083,7 +6110,7 @@ function openPapa(){
   var sp=spec(foe.sid);
   showModal('<div class="dialog" id="papaDlg"><h3>胖熊爸爸的考验</h3>'+
     '<div class="papa-meet">'+papaBearHTML()+
-      '<p>胖熊爸爸来看你啦，他随机带了一只伙伴。你从队伍里点 1 只出来比，打赢就送你一个大师球。</p></div>'+
+      '<p>胖熊爸爸来看你啦，他随机带了一只伙伴。你从队伍里点 1 只出来比，打赢就把这只宝可梦送给你。</p></div>'+
     '<div class="papa-foe" id="papaFoe">'+
       '<img '+pokeImgAttrs(foe.sid,'style="width:84px;height:84px;object-fit:contain"')+'>'+
       '<div><b id="papaFoeName">'+esc(foe.nick)+'</b><div id="papaFoeLv">Lv.'+foe.level+' · '+esc(sp?sp.type:'')+'</div>'+
@@ -6119,18 +6146,29 @@ function papaFinish(win,foe){
   var slot=$('gymEnd');
   var nm=foe&&foe.nick?foe.nick:'对手';
   if(win){
-    if(!S.items||typeof S.items!=='object') S.items={vouchers:0,rareVouchers:0};
-    S.items.rareVouchers=(S.items.rareVouchers||0)+1;
+    var sid=foe&&foe.sid?foe.sid:'pidgey';
+    var lv=(foe&&foe.level)||5;
+    var gift=grantSpecies(sid,'papa',lv,20);
     save();
     try{ sfxBattleWin(); }catch(e){}
     try{ confetti(); }catch(e2){}
-    if(slot) slot.innerHTML='<div class="big-emoji">'+ballIco('master',46)+'</div><h3>你赢过了 '+esc(nm)+'！</h3>'+
-      '<p class="lead">胖熊爸爸笑着把一个大师球放进背包。<br>现在有 <b>'+S.items.rareVouchers+'</b> 个大师球。</p>'+
-      '<div class="dlg-actions"><button class="btn btn-primary btn-block" onclick="closeModal();render()">谢谢胖熊爸爸！</button></div>';
+    var giftLead;
+    if(gift&&gift.dup){
+      giftLead='你已经有 <b>'+esc(nm)+'</b> 啦，胖熊爸爸把经验送给它：+'+gift.xp+'。'+xpEventHTML(gift.ev);
+    }else if(gift&&gift.boxed){
+      giftLead='胖熊爸爸把 <b>Lv.'+lv+' '+esc(nm)+'</b> 送给你了！队伍满了，它先住进图鉴盒子。';
+    }else{
+      giftLead='胖熊爸爸把 <b>Lv.'+lv+' '+esc(nm)+'</b> 送给你了！它加入了你的队伍。';
+    }
+    if(slot) slot.innerHTML='<div class="big-emoji">'+pokeImgHTML(sid,'style="width:96px;height:96px;object-fit:contain"')+'</div><h3>你赢过了 '+esc(nm)+'！</h3>'+
+      '<p class="lead">'+giftLead+'</p>'+
+      (gift&&gift.boxed?'<div class="dlg-actions"><button class="btn btn-yellow btn-block" onclick="closeModal();go(\'dex\')">📖 去看看图鉴</button>':'<div class="dlg-actions">')+
+      '<button class="btn btn-primary btn-block" onclick="closeModal();render()">谢谢胖熊爸爸！</button></div>';
+    if(gift&&gift.ev&&gift.ev.some(function(e){return e.type==='evo'||e.type==='level'||e.type==='levelmove';})){ try{ sfxLevel(); }catch(e4){} }
   }else{
     try{ sfxBattleFaint(); }catch(e3){}
     if(slot) slot.innerHTML='<div class="big-emoji">🐻</div><h3>这次被 '+esc(nm)+' 打败啦</h3>'+
-      '<p class="lead">没关系，这只伙伴已经很努力了。<br>大师球这次先不送，下周三还能再比一次。</p>'+
+      '<p class="lead">没关系，这只伙伴已经很努力了。<br>这只宝可梦这次先不送，下周三还能再比一次。</p>'+
       '<div class="dlg-actions"><button class="btn btn-primary btn-block" onclick="closeModal();render()">下周三再来</button></div>';
   }
   setTimeout(function(){ if(curView==='catch') render(); },180);
@@ -6927,9 +6965,15 @@ function viewSettingsHTML(){
             '<input type="checkbox" id="setMeetHideZh" '+(S.meetHideZh?'checked':'')+' onchange="setMeetHideZh(this.checked)" style="width:18px;height:18px">'+
             '挑战模式先藏中文（孩子可点「中文」偷看）</label></div>')
         :'')+
-      '<p style="font-size:11.5px;color:#b0a090;margin:0;font-weight:600">当前：'+meetDiffLabel()+
-        (meetDiff()==='words'?' · 每天几个单词，大字慢速跟读':(meetDiff()==='easy'?' · 短句，少一轮问答，语速较慢':(meetDiff()==='hard'?' · 完整对话，语速稍快':' · 完整对话，正常语速')))+
-        '。点选项即保存。</p></div>'+
+      '<p style="font-size:11.5px;color:#b0a090;margin:0 0 10px;font-weight:600">当前：'+meetDiffLabel()+
+        (meetDiff()==='words'?' · 每天几个单词，大字跟读':(meetDiff()==='easy'?' · 短句，少一轮问答':(meetDiff()==='hard'?' · 完整对话':' · 完整对话')))+
+        '。点选项即保存。</p>'+
+      '<div style="font-size:13px;font-weight:800;margin-bottom:8px">朗读语速（孩子上课时也能改）</div>'+
+      '<div class="chips">'+
+        meetRateOpts().map(function(x){
+          return '<button type="button" class="chip-opt'+(meetSpeed()===x[0]?' on':'')+'" onclick="setMeetSpeed('+x[0]+')">'+x[1]+'</button>';
+        }).join('')+
+      '</div></div>'+
     '<div class="card"><h3>🔊 声音</h3>'+
       '<button class="btn '+(S.sound?'btn-green':'btn-gray')+' btn-block" onclick="toggleSound()">'+(S.sound?'声音已开启（点击关闭）':'声音已关闭（点击开启）')+'</button></div>'+
     '<div class="card"><h3>💾 存档管理</h3>'+
@@ -7023,6 +7067,7 @@ function setMeetDiff(d){
   sfxOk(); save(); render();
   toast('英语难度已设为「'+meetDiffLabel()+'」');
 }
+/* setMeetSpeed 在大木博士对话里定义，设置页也会用到 */
 function setMeetHideZh(on){
   S.meetHideZh=!!on;
   sfxClick(); save(); render();
